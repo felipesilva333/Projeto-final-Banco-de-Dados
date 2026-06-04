@@ -1,0 +1,61 @@
+Relatório Técnico: Como foi montado o Banco de Dados 
+
+Projeto: Sistema de Entregas (Estilo iFood) 
+
+Autor: Felipe Da Silva Oliveira Figueiredo 
+
+Data: Maio de 2026 
+
+ 
+
+1. Visão Geral do Sistema 
+
+Basicamente, este projeto é sobre criar uma base de dados relacional bem sólida para suportar um sistema de entregas. Pensado para conseguir gerir ao mesmo tempo, e com toda a segurança, os nossos clientes, os entregadores, os restaurantes e, claro, o fluxo completo dos pedidos e do dinheiro. 
+
+Tudo foi montado no MySQL 8.0+. Isto garante que o sistema não vai abaixo com facilidade, que os dados não se perdem ou ficam inconsistentes (graças às regras estritas das chaves estrangeiras) e que as passwords dos utilizadores estão super seguras usando hashing. 
+
+2. A Arquitetura (Como as tabelas se ligam) 
+
+Tudo foi organizado para não haver repetição de dados e para evitar falhas. A tabela de Pedidos é o verdadeiro coração do sistema, ligando todas as outras partes. 
+
+A base de dados está dividida assim: 
+
+2.1. A Base (Tabelas Independentes) 
+
+Clientes: Onde guardamos quem usa a aplicação. Um cliente pode fazer muitos pedidos e abrir vários chamados de apoio (relação 1:N). 
+
+Entregadores: Os dados da nossa frota. Um entregador pode também fazer várias entregas (1:N). 
+
+Restaurantes: Os estabelecimentos. Um restaurante tem o seu próprio menu de produtos e recebe vários pedidos (1:N). 
+
+2.2. O Dia a Dia (Tabelas Dependentes) 
+
+Produtos: É o cardápio de cada restaurante. É aqui que controlamos o stock disponível. 
+
+Pedidos: O coração do sistema! Liga quem pediu (Cliente), de onde vem (Restaurante) e quem vai levar (Entregador - que começa vazio até alguém aceitar a corrida). Também guarda o estado da entrega e o total a pagar. 
+
+2.3. As Ligações e Históricos (Associativas e Auditoria) 
+
+Itens_Pedido: Serve para ligar os Pedidos aos Produtos (uma relação de muitos-para-muitos). O detalhe genial aqui: guardamos o preço do produto exatamente na hora da compra. Assim, se o restaurante aumentar o preço amanhã, o valor do pedido antigo do cliente não muda no histórico. 
+
+Historico_Pedidos: Um registo à prova de bala, alimentado automaticamente pelo próprio banco de dados (através de Triggers). Ninguém engana este histórico. 
+
+Chamados_suporte: Onde tratamos das reclamações e dúvidas, que podem estar associadas a um pedido ou não. 
+
+3. Por que foi feito as coisas desta forma? 
+
+Aqui estão os motivos técnicos para as nossas principais escolhas, baseados no que o projeto exigia: 
+
+3.1. Segurança das Passwords (RNF02) Guardar passwords em texto normal é meio caminho andado para o desastre. Para resolver isso, foi criada a função fn_encriptarSenha usando o SHA2 (256 bits) do MySQL. A password vira um código impossível de ler, protegendo o utilizador até se alguém conseguir invadir a base de dados. 
+
+3.2. Manter a Casa Arrumada (RNF03) Usamos chaves estrangeiras (Foreign Keys) à séria. Por exemplo, na tabela Itens_Pedido, ativámos o ON DELETE CASCADE. Ou seja, se um pedido for cancelado e apagado por algum erro, os itens desse pedido também desaparecem da base, para não deixar "lixo" ou dados órfãos para trás. 
+
+3.3. Consultas Super Rápidas (RNF04) Sabemos que o sistema vai ter imensos dados, por isso criámos Índices nas colunas que mais vamos pesquisar (região do restaurante, data e estado do pedido). Pensa num índice de um livro: o MySQL não precisa de ler a tabela toda linha a linha para encontrar os relatórios, o que deixa tudo incrivelmente mais rápido. 
+
+3.4. Rastreio Automático (RNF05) Para garantir total confiança e saber quem fez o quê, temos a tabela Historico_Pedidos. E o melhor: não é a app que envia estes dados. Criámos um TRIGGER (tg_auditoria_pedido) na base de dados que tira uma "fotografia" do pedido sozinho sempre que ele muda de estado. É 100% automático e à prova de falhas da aplicação. 
+
+4. Conclusão 
+
+Resumindo, esta modelagem entrega uma base de dados pronta para a guerra. Ao usar Stored Procedures (para os cálculos chatos e validações) e Triggers (para o histórico automático), foi tirado um grande peso do código da aplicação e deixei as regras pesadas diretamente no motor de dados. O resultado é um sistema seguro, rápido a gerar relatórios e pronto para aguentar o volume de um gigante das entregas! 
+
+ 
